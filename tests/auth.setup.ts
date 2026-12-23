@@ -4,7 +4,7 @@ import { AUTH_FILE } from '../utils/env';
 setup('authenticate', async ({ page, loginPage }) => {
   setup.skip(!credentials.present, 'No test account configured');
   await loginPage.goto();
-  await loginPage.login(credentials.email, credentials.password);
-  await expect(page).not.toHaveURL(/\/login/);
+  await loginPage.login(credentials.username, credentials.password);
+  await expect(page).toHaveURL(/\/dashboard$/);
   await page.context().storageState({ path: AUTH_FILE });
 });

@@ -1,48 +1,63 @@
 import { test, expect, credentials } from '../../fixtures';
 import { paths } from '../../../test-data/app';
 
-test.describe('Authentication', () => {
+test.describe('Login page', () => {
   test.beforeEach(async ({ loginPage }) => loginPage.goto());
 
-  test('TC-01 valid login leaves the login page @high', async ({ page, loginPage }) => {
+  test('TC-01 valid login opens the dashboard @high', async ({ page, loginPage }) => {
     test.skip(!credentials.present, 'No test account configured');
-    await loginPage.login(credentials.email, credentials.password);
-    await expect(page).not.toHaveURL(/\/login/);
-    await expect(loginPage.logout).toBeVisible();
+    await loginPage.login(credentials.username, credentials.password);
+    await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test('TC-02 wrong password shows an error and stays on login @high', async ({ page, loginPage }) => {
-    await loginPage.login('nobody@example.com', 'Wrong-password-123');
-    await expect(loginPage.error).toBeVisible();
-    await expect(page).toHaveURL(/\/login/);
+  test('TC-02 unknown account is refused @high', async ({ page, loginPage }) => {
+    const reply = page.waitForResponse((r) => r.request().method() === 'POST');
+    await loginPage.login(`no-such-user-${Date.now()}`, 'Wrong-password-123');
+    await reply;
+    await expect(loginPage.submit).toBeEnabled();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('TC-03 empty form is not accepted @medium', async ({ page, loginPage }) => {
+  test('TC-03 empty form stays on the login page @medium', async ({ page, loginPage }) => {
     await loginPage.submit.click();
-    await expect(loginPage.email).toHaveJSProperty('validity.valid', false);
-    await expect(page).toHaveURL(/\/login/);
+    await expect(loginPage.heading).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('TC-04 malformed email is flagged as invalid @medium', async ({ page, loginPage }) => {
-    await loginPage.login('not-an-email', 'Some-password-123');
-    await expect(loginPage.email).toHaveJSProperty('validity.valid', false);
-    await expect(page).toHaveURL(/\/login/);
+  test('TC-04 password is masked @medium', async ({ loginPage }) => {
+    await expect(loginPage.password).toHaveAttribute('type', 'password');
   });
 
-  test('TC-05 logout ends the session and protects the planner @high', async ({ page, loginPage }) => {
+  test('TC-05 remember me can be ticked @low', async ({ loginPage }) => {
+    await loginPage.page.getByText('Remember me').click();
+    await expect(loginPage.remember).toBeChecked();
+  });
+
+  test('TC-06 sign up link leaves the login page @medium', async ({ page, loginPage }) => {
+    await loginPage.signUp.click();
+    await expect(page).not.toHaveURL(/\/login$/);
+  });
+
+  test('TC-07 forgot password link leaves the login page @medium', async ({ page, loginPage }) => {
+    await loginPage.forgot.click();
+    await expect(page).not.toHaveURL(/\/login$/);
+  });
+
+  test('TC-08 logout returns to login and protects the dashboard @high', async ({ page, loginPage, sidebar }) => {
     test.skip(!credentials.present, 'No test account configured');
-    // Own login, so logging out does not break the shared session used by other tests.
-    await loginPage.login(credentials.email, credentials.password);
-    await loginPage.logout.click();
-    await expect(loginPage.submit).toBeVisible();
-    await page.goto(paths.planner);
-    await expect(page).toHaveURL(/\/login/);
+    // Own login, so the shared session is not ended.
+    await loginPage.login(credentials.username, credentials.password);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await sidebar.item('Logout').click();
+    await expect(loginPage.heading).toBeVisible();
+    await page.goto(paths.dashboard);
+    await expect(page).toHaveURL(/\/login$/);
   });
 });
 
-for (const [id, label, path] of [['TC-06', 'planner', paths.planner], ['TC-07', 'profile', paths.profile]]) {
-  test(`${id} signed-out visit to ${label} redirects to login @high`, async ({ page }) => {
+for (const [id, path] of [['TC-09', paths.dashboard], ['TC-10', paths.wasteData], ['TC-11', paths.routePlanning]]) {
+  test(`${id} signed-out visit to ${path} redirects to login @high`, async ({ page }) => {
     await page.goto(path);
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(/\/login$/);
   });
 }

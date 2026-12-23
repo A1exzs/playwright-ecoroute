@@ -1,12 +1,13 @@
 import type { Page } from '@playwright/test';
 
-/** Mocks matching requests and counts hits, so a test can prove the mock was used. */
-export async function mockApi(page: Page, url: string | RegExp, status: number, body: unknown) {
+/** Fails /api/ data requests with a 500, but lets the sign-in and status checks through. */
+export async function failDataRequests(page: Page) {
   const calls = { count: 0 };
-  await page.route(url, async (route) => {
-    if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.fallback();
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (/onboarding\/status|auth|login|session|token/i.test(path)) return route.fallback();
     calls.count++;
-    await route.fulfill({ status, json: body });
+    await route.fulfill({ status: 500, json: { message: 'Server error' } });
   });
   return calls;
 }
