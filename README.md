@@ -1,6 +1,6 @@
 # EcoRoute Playwright suite
 
-**Status:** type-checks and lists correctly, but has NOT been run against ecorouteai.com. Locators are based on screenshots; roles, redirects and some paths still need confirming.
+**Status:** 42 test cases, run against ecorouteai.com on December 23, 2026. Requires a test account with no waste data or routes. Route Planning is not covered for failed data requests.
 
 ## Setup
     npm install
